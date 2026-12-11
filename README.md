@@ -1,0 +1,109 @@
+# Encore — Event Ticket Booking
+
+A full-stack event discovery and ticket booking application built for the Incubyte Event Ticket Booking kata. The React single-page app uses a REST API built with Express and TypeScript, with SQLite for persistent data.
+
+## Features
+
+- Register and sign in with password hashing and expiring bearer tokens.
+- Browse upcoming events and filter by name, venue, category, dates, and ticket price.
+- Book multiple tickets with capacity validation and a price snapshot on each booking.
+- View booking history and cancel eligible bookings before an event starts.
+- Admin-only event creation, editing, deletion, and seat additions.
+- Persistent SQLite storage with foreign keys, unique event codes, and transactional booking/cancellation.
+- Responsive layouts for desktop and mobile.
+
+## Requirements
+
+- Node.js 24 or newer
+- npm 11 or newer
+
+## Local setup
+
+From the repository root:
+
+```powershell
+npm install
+Copy-Item backend\.env.example backend\.env
+```
+
+Edit `backend/.env` and replace `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` with private values. The JWT secret must be at least 32 characters and the seeded admin password at least 12 characters. Do not commit `.env`.
+
+Create the initial admin account once:
+
+```powershell
+npm run seed:admin --workspace backend
+```
+
+Start the backend and frontend together:
+
+```powershell
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). The Vite development server proxies `/api` requests to the API at `http://localhost:3000`. To run either service separately, use `npm run dev --workspace backend` or `npm run dev --workspace frontend`.
+
+The SQLite database is created automatically at `backend/data/events.sqlite`. Set `DB_FILE` in `backend/.env` to use another path. The database and environment files are ignored by Git.
+
+## API overview
+
+All event and booking endpoints require `Authorization: Bearer <token>`. Public registrations always receive the attendee role; use the seed script to provision an administrator.
+
+| Method | Endpoint | Access |
+| --- | --- | --- |
+| `POST` | `/api/auth/register` | Public |
+| `POST` | `/api/auth/login` | Public |
+| `GET` | `/api/events` | Authenticated |
+| `GET` | `/api/events/search?name=&venue=&category=&from=&to=&minPrice=&maxPrice=` | Authenticated |
+| `POST` | `/api/events` | Admin |
+| `PUT` | `/api/events/:id` | Admin |
+| `DELETE` | `/api/events/:id` | Admin |
+| `POST` | `/api/events/:id/book` with `{ "tickets": 2 }` | Authenticated |
+| `POST` | `/api/events/:id/add-seats` with `{ "seats": 20 }` | Admin |
+| `GET` | `/api/bookings/me` | Authenticated |
+| `POST` | `/api/bookings/:id/cancel` | Booking owner |
+
+Event fields are `eventCode`, `name`, `venue`, `category`, `startsAt` (ISO 8601 date-time), `price`, and `seatsAvailable`. Search date parameters accept ISO dates; the end date is inclusive. Events with booking history cannot be deleted so that booking records remain auditable.
+
+## Validation
+
+Run the backend behavior tests, frontend lint, and both production builds:
+
+```powershell
+npm test
+npm run lint
+npm run build
+```
+
+The API tests cover role assignment, access controls, duplicate event codes, booking count and capacity, no-past-event booking, inclusive date/price search, booking price snapshots, cancellation ownership and timing, seat restoration, and adding seats.
+
+## Screenshots
+
+Screenshots below were captured from the running local application with preview data. Avoid including real credentials or personal data in any replacement screenshots.
+
+### Event discovery
+
+![Event discovery page](docs/screenshots/event-discovery.png)
+
+### My bookings
+
+![My bookings page](docs/screenshots/my-bookings.png)
+
+### Admin management
+
+![Admin management page](docs/screenshots/admin-management.png)
+
+## My AI Usage
+
+GitHub Copilot in VS Code (Copilot SDK) was used during this assessment to translate the rubric into implementation tasks, draft the API and React application, propose test cases, and troubleshoot build and test output. The implementation and tests were run locally with `npm test`, `npm run lint`, and `npm run build`; AI-generated code should still be reviewed and understood before submission.
+
+AI assistance helped move quickly from the assessment requirements to a working, tested application and prompted coverage of important edge cases such as duplicate event codes, capacity changes, cancellation ownership, and dates. Before submitting, I will personally review the code, verify the final behavior, and ensure I can explain the design and test choices in an interview.
+
+The assessment also requires raw, unedited AI chat exports in a root `prompts/` directory. This repository does not yet include that export: save the complete, unedited conversation export for every AI session used on this assessment into `prompts/` before submission. Do not replace it with a summary or edited transcript.
+
+## Submission checklist
+
+- [ ] Review and understand the implementation and tests.
+- [ ] Add final screenshots under `docs/screenshots/`.
+- [ ] Export every AI chat session exactly as provided by the tool into `prompts/`.
+- [ ] Confirm no `.env`, credentials, or personal data are staged.
+- [ ] Create and publish a new public repository or produce a verified Git bundle.
