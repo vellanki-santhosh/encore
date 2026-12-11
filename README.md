@@ -46,9 +46,9 @@ The SQLite database is created automatically at `backend/data/events.sqlite`. Se
 
 ## Build and deployment
 
-GitHub Actions runs the backend tests, frontend lint, and production builds for pushes and pull requests targeting `master`. On pushes to `master`, it deploys the frontend to GitHub Pages when the repository variable `VITE_API_URL` is configured.
+GitHub Actions runs the backend tests, frontend lint, and production builds for pushes and pull requests targeting `master`. On pushes to `master`, it deploys the frontend to GitHub Pages.
 
-GitHub Pages hosts static files only; it cannot run the Express API or keep the SQLite database. To enable the deployed app, first deploy the backend to a host with persistent storage and configure its CORS policy for `https://vellanki-santhosh.github.io`. Then, in the GitHub repository, open **Settings → Secrets and variables → Actions → Variables**, add `VITE_API_URL` with the public API base URL ending in `/api` (for example, `https://your-api-host.example/api`). The value is embedded in the public frontend build and must not contain credentials. The workflow skips Pages deployment until this variable is set.
+GitHub Pages hosts static files only; it cannot run the Express API or keep the SQLite database. This frontend-only preview displays the app UI, but sign-in, event loading, and bookings require the backend and will not work until it is deployed. To enable them, deploy the backend to a host with persistent storage and configure its CORS policy for `https://vellanki-santhosh.github.io`. Then, in the GitHub repository, open **Settings → Secrets and variables → Actions → Variables**, add `VITE_API_URL` with the public API base URL ending in `/api` (for example, `https://your-api-host.example/api`). The value is embedded in the public frontend build and must not contain credentials.
 
 When Actions finishes deploying, the frontend is available at [https://vellanki-santhosh.github.io/encore/](https://vellanki-santhosh.github.io/encore/). Local development continues to use the Vite `/api` proxy to `http://localhost:3000`.
 

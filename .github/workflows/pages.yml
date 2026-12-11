@@ -47,13 +47,8 @@ jobs:
         with:
           path: frontend/dist
 
-      - name: Explain skipped deployment
-        if: github.event_name == 'push' && vars.VITE_API_URL == ''
-        run: |
-          echo "Pages deployment was skipped. Set the repository Actions variable VITE_API_URL to a deployed API base URL ending in /api." >> "$GITHUB_STEP_SUMMARY"
-
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.VITE_API_URL != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
     permissions:
