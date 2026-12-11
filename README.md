@@ -74,7 +74,13 @@ npm run lint
 npm run build
 ```
 
-The API tests cover role assignment, access controls, duplicate event codes, booking count and capacity, no-past-event booking, inclusive date/price search, booking price snapshots, cancellation ownership and timing, seat restoration, and adding seats.
+The API tests cover role assignment, access controls, invalid login credentials, duplicate event codes, empty search parameters and text/date/price filtering, booking count and capacity, no-past-event booking, booking price snapshots, booking history (`GET /api/bookings/me`), cancellation ownership and timing, seat restoration, adding seats, and event deletion constraints.
+
+### Latest test report
+
+- **Backend API suite (`vitest run`)**: 1 test file passed, **13 / 13 tests passed** (`src/app.test.ts`, 8.47s total)
+- **Frontend linter (`oxlint`)**: 0 warnings, 0 errors (4 files, 116 rules)
+- **Production builds (`tsc -p tsconfig.json` & `tsc -b && vite build`)**: passed cleanly
 
 ## Screenshots
 
@@ -94,7 +100,7 @@ Screenshots below were captured from the running local application with preview 
 
 ## My AI Usage
 
-GitHub Copilot in VS Code (Copilot SDK) was used during this assessment to translate the rubric into implementation tasks, draft the API and React application, propose test cases, and troubleshoot build and test output. The implementation and tests were run locally with `npm test`, `npm run lint`, and `npm run build`; AI-generated code should still be reviewed and understood before submission.
+GitHub Copilot in VS Code (Copilot SDK) and Antigravity (Gemini) were used during this assessment to translate the rubric into implementation tasks, draft the API and React application, propose and expand edge-case test cases, audit the codebase for subtle UI/query bugs, and verify build and test output. Every change was verified locally with `npm test`, `npm run lint`, and `npm run build`; AI-generated code should still be reviewed and understood before submission.
 
 AI assistance helped move quickly from the assessment requirements to a working, tested application and prompted coverage of important edge cases such as duplicate event codes, capacity changes, cancellation ownership, and dates. Before submitting, I will personally review the code, verify the final behavior, and ensure I can explain the design and test choices in an interview.
 

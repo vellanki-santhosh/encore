@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -100,6 +100,7 @@ function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const fetchEvents = useCallback(async () => {
     const query = new URLSearchParams();
@@ -127,23 +128,54 @@ function App() {
   useEffect(() => {
     if (!session) return;
     let active = true;
-    void Promise.all([fetchEvents(), fetchBookings()])
-      .then(([nextEvents, nextBookings]) => {
+    void fetchEvents()
+      .then((nextEvents) => {
         if (active) {
           setEvents(nextEvents);
-          setBookings(nextBookings);
           setError("");
         }
       })
       .catch((requestError: unknown) => {
         if (active) {
-          setError(requestError instanceof Error ? requestError.message : "Could not load data");
+          setError(requestError instanceof Error ? requestError.message : "Could not load events");
         }
       });
     return () => {
       active = false;
     };
-  }, [fetchBookings, fetchEvents, session]);
+  }, [fetchEvents, session]);
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    void fetchBookings()
+      .then((nextBookings) => {
+        if (active) {
+          setBookings(nextBookings);
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(requestError instanceof Error ? requestError.message : "Could not load bookings");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchBookings, session]);
+
+  useEffect(() => {
+    const onKeyDown = (keyboardEvent: KeyboardEvent) => {
+      if ((keyboardEvent.metaKey || keyboardEvent.ctrlKey) && keyboardEvent.key.toLowerCase() === "k") {
+        if (session && view === "events") {
+          keyboardEvent.preventDefault();
+          searchInputRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [session, view]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -191,7 +223,8 @@ function App() {
   }
 
   async function bookEvent(event: Event) {
-    const tickets = ticketCounts[event.id] ?? 1;
+    const rawTickets = ticketCounts[event.id] ?? 1;
+    const tickets = Math.min(event.seatsAvailable, Math.max(1, rawTickets));
     setBusy(event.id);
     setError("");
     try {
@@ -298,6 +331,7 @@ function App() {
       price: String(event.price),
       seatsAvailable: String(event.seatsAvailable),
     });
+    setView("admin");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -385,7 +419,7 @@ function App() {
               </div>
               <div className="search-bar">
                 <Search size={19} />
-                <input aria-label="Search events" placeholder="Search events, artists, venues…" value={search.name} onChange={(event) => changeSearch("name", event.target.value)} />
+                <input ref={searchInputRef} aria-label="Search events" placeholder="Search events, artists, venues…" value={search.name} onChange={(event) => changeSearch("name", event.target.value)} />
                 <span className="search-divider" />
                 <button className="filter-toggle" onClick={() => setFiltersOpen(!filtersOpen)}><span>Filters</span><ChevronDown size={16} className={filtersOpen ? "chevron-up" : ""} /></button>
                 <span className="search-hint"><kbd>⌘</kbd> K</span>
@@ -407,6 +441,9 @@ function App() {
                   {events.map((event, index) => {
                     const started = new Date(event.startsAt).getTime() <= now;
                     const soldOut = event.seatsAvailable < 1;
+                    const selectedTickets = soldOut
+                      ? 1
+                      : Math.min(event.seatsAvailable, Math.max(1, ticketCounts[event.id] ?? 1));
                     return (
                       <article className="event-card" key={event.id}>
                         <div className={`event-art ${categoryStyles[event.category.toLowerCase()] ?? "event-art--default"}`}>
@@ -424,7 +461,7 @@ function App() {
                             <div className="event-price"><span>FROM</span><strong>${event.price.toFixed(2)}</strong><small> / ticket</small></div>
                             <div className="book-controls">
                               <label className="sr-only" htmlFor={`tickets-${event.id}`}>Number of tickets</label>
-                              <input id={`tickets-${event.id}`} type="number" min="1" max={event.seatsAvailable} value={ticketCounts[event.id] ?? 1} disabled={soldOut || started} onChange={(input) => setTicketCounts((current) => ({ ...current, [event.id]: Math.min(event.seatsAvailable, Math.max(1, Number(input.target.value))) }))} />
+                              <input id={`tickets-${event.id}`} type="number" min="1" max={Math.max(1, event.seatsAvailable)} value={selectedTickets} disabled={soldOut || started} onChange={(input) => setTicketCounts((current) => ({ ...current, [event.id]: Math.min(Math.max(1, event.seatsAvailable), Math.max(1, Number(input.target.value) || 1)) }))} />
                               <button className="book-button" disabled={soldOut || started || busy === event.id} onClick={() => void bookEvent(event)}>{soldOut ? "Sold out" : started ? "Started" : busy === event.id ? "Booking…" : "Book now"} <ArrowRight size={15} /></button>
                             </div>
                           </div>
@@ -476,7 +513,7 @@ function App() {
               <button className="button button-dark" disabled={busy === "event-form"}>{busy === "event-form" ? "Saving…" : editingId ? "Save changes" : "Publish event"} <ArrowRight size={15} /></button>
             </form>
             <div className="admin-events-head"><h2>Upcoming lineup</h2><button className="text-button" onClick={() => setView("events")}>View public page <ArrowRight size={14} /></button></div>
-            <div className="admin-list">{events.map((event) => <div className="admin-list-row" key={event.id}><span className="admin-list-date">{formatDate(event.startsAt)}</span><strong>{event.name}</strong><span>{event.eventCode}</span><span>{event.seatsAvailable} seats</span><button onClick={() => startEditing(event)}>Edit</button></div>)}</div>
+            <div className="admin-list">{events.map((event) => <div className="admin-list-row" key={event.id}><span className="admin-list-date">{formatDate(event.startsAt)}</span><strong>{event.name}</strong><span>{event.eventCode}</span><span>{event.seatsAvailable} seats</span><div className="admin-row-actions"><button onClick={() => startEditing(event)}>Edit</button><button onClick={() => void addSeats(event)}>Add seats</button><button onClick={() => void deleteEvent(event)}>Delete</button></div></div>)}</div>
           </section>
         )}
       </main>
