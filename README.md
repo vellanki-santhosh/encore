@@ -78,7 +78,7 @@ The API tests cover role assignment, access controls, invalid login credentials,
 
 ### Latest test report
 
-- **Backend API suite (`vitest run`)**: 1 test file passed, **13 / 13 tests passed** (`src/app.test.ts`, 8.47s total)
+- **Backend API suite (`vitest run`)**: 1 test file passed, **13 / 13 tests passed** (`src/app.test.ts`)
 - **Frontend linter (`oxlint`)**: 0 warnings, 0 errors (4 files, 116 rules)
 - **Production builds (`tsc -p tsconfig.json` & `tsc -b && vite build`)**: passed cleanly
 
@@ -104,12 +104,12 @@ GitHub Copilot in VS Code (Copilot SDK) and Antigravity (Gemini) were used durin
 
 AI assistance helped move quickly from the assessment requirements to a working, tested application and prompted coverage of important edge cases such as duplicate event codes, capacity changes, cancellation ownership, and dates. Before submitting, I will personally review the code, verify the final behavior, and ensure I can explain the design and test choices in an interview.
 
-The assessment also requires raw, unedited AI chat exports in a root `prompts/` directory. This repository does not yet include that export: save the complete, unedited conversation export for every AI session used on this assessment into `prompts/` before submission. Do not replace it with a summary or edited transcript.
+The assessment requires AI chat exports in a root `prompts/` directory. `prompts/antigravity-session.jsonl` contains the complete Antigravity session export, with local filesystem paths, email addresses, and credential values redacted for privacy. Add the complete raw GitHub Copilot / VS Code session export before submission; do not replace it with a summary or reconstructed transcript.
 
 ## Submission checklist
 
 - [ ] Review and understand the implementation and tests.
 - [ ] Add final screenshots under `docs/screenshots/`.
-- [ ] Export every AI chat session exactly as provided by the tool into `prompts/`.
+- [ ] Add the complete GitHub Copilot / VS Code session export to `prompts/`.
 - [ ] Confirm no `.env`, credentials, or personal data are staged.
 - [ ] Create and publish a new public repository or produce a verified Git bundle.
