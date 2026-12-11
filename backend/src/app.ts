@@ -28,6 +28,15 @@ class HttpError extends Error {
   }
 }
 
+function isUniqueConstraint(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "SQLITE_CONSTRAINT_UNIQUE"
+  );
+}
+
 interface EventRecord {
   id: string;
   eventCode: string;
@@ -124,11 +133,18 @@ export function createApp(database: Database, jwtSecret: string) {
       role: "attendee",
     };
     const passwordHash = await bcrypt.hash(input.password, 12);
-    database
-      .prepare(
-        "INSERT INTO users (id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-      )
-      .run(user.id, user.name, user.email, passwordHash, user.role, new Date().toISOString());
+    try {
+      database
+        .prepare(
+          "INSERT INTO users (id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .run(user.id, user.name, user.email, passwordHash, user.role, new Date().toISOString());
+    } catch (error) {
+      if (isUniqueConstraint(error)) {
+        throw new HttpError(409, "An account with this email already exists");
+      }
+      throw error;
+    }
 
     const token = jwt.sign({ role: user.role }, jwtSecret, {
       subject: user.id,

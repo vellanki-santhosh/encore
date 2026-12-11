@@ -224,4 +224,18 @@ describe("Event Ticket Booking API", () => {
 
     expect(booking.body.totalPrice).toBe(59.97);
   });
+
+  it("returns a conflict when concurrent registrations use the same email", async () => {
+    const registerPayload = {
+      name: "Racing Signup",
+      email: "racing@example.com",
+      password: "password123",
+    };
+    const responses = await Promise.all([
+      request(app).post("/api/auth/register").send(registerPayload),
+      request(app).post("/api/auth/register").send(registerPayload),
+    ]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+  });
 });
