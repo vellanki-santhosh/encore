@@ -114,6 +114,17 @@ function parseDateQuery(value: unknown, label: string): string | undefined {
   return date.toISOString();
 }
 
+function parsePriceQuery(value: unknown, label: string): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") throw new HttpError(400, `${label} must be a non-negative number`);
+  if (value.trim().length === 0) return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new HttpError(400, `${label} must be a non-negative number`);
+  }
+  return parsed;
+}
+
 export function createApp(database: Database, jwtSecret: string) {
   const app = express();
   const authenticate = createAuthMiddleware(database, jwtSecret);
@@ -202,26 +213,18 @@ export function createApp(database: Database, jwtSecret: string) {
       clauses.push("starts_at <= ?");
       parameters.push(to);
     }
-    const minPrice = request.query.minPrice;
-    const maxPrice = request.query.maxPrice;
+    const minPrice = parsePriceQuery(request.query.minPrice, "minPrice");
+    const maxPrice = parsePriceQuery(request.query.maxPrice, "maxPrice");
     if (minPrice !== undefined) {
-      const parsed = Number(minPrice);
-      if (!Number.isFinite(parsed) || parsed < 0) {
-        throw new HttpError(400, "minPrice must be a non-negative number");
-      }
       clauses.push("price >= ?");
-      parameters.push(parsed);
+      parameters.push(minPrice);
     }
     if (maxPrice !== undefined) {
-      const parsed = Number(maxPrice);
-      if (!Number.isFinite(parsed) || parsed < 0) {
-        throw new HttpError(400, "maxPrice must be a non-negative number");
-      }
       clauses.push("price <= ?");
-      parameters.push(parsed);
+      parameters.push(maxPrice);
     }
     if (from && to && from > to) throw new HttpError(400, "from must be earlier than to");
-    if (minPrice !== undefined && maxPrice !== undefined && Number(minPrice) > Number(maxPrice)) {
+    if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
       throw new HttpError(400, "minPrice must not exceed maxPrice");
     }
 
@@ -248,21 +251,28 @@ export function createApp(database: Database, jwtSecret: string) {
 
     const id = randomUUID();
     const createdAt = new Date().toISOString();
-    database
-      .prepare(
-        "INSERT INTO events (id, event_code, name, venue, category, starts_at, price, seats_available, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      )
-      .run(
-        id,
-        input.eventCode,
-        input.name,
-        input.venue,
-        input.category,
-        input.startsAt,
-        input.price,
-        input.seatsAvailable,
-        createdAt,
-      );
+    try {
+      database
+        .prepare(
+          "INSERT INTO events (id, event_code, name, venue, category, starts_at, price, seats_available, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .run(
+          id,
+          input.eventCode,
+          input.name,
+          input.venue,
+          input.category,
+          input.startsAt,
+          input.price,
+          input.seatsAvailable,
+          createdAt,
+        );
+    } catch (error) {
+      if (isUniqueConstraint(error)) {
+        throw new HttpError(409, "An event with this event code already exists");
+      }
+      throw error;
+    }
     response.status(201).json(getEvent(database, id));
   });
 
@@ -287,14 +297,21 @@ export function createApp(database: Database, jwtSecret: string) {
       seatsAvailable: "seats_available",
     };
     const entries = Object.entries(input);
-    database
-      .prepare(
-        `UPDATE events SET ${entries.map(([key]) => `${columns[key]} = ?`).join(", ")} WHERE id = ?`,
-      )
-      .run(
-        ...entries.map(([key, value]) => (key === "eventCode" ? String(value).toUpperCase() : value)),
-        request.params.id,
-      );
+    try {
+      database
+        .prepare(
+          `UPDATE events SET ${entries.map(([key]) => `${columns[key]} = ?`).join(", ")} WHERE id = ?`,
+        )
+        .run(
+          ...entries.map(([key, value]) => (key === "eventCode" ? String(value).toUpperCase() : value)),
+          request.params.id,
+        );
+    } catch (error) {
+      if (isUniqueConstraint(error)) {
+        throw new HttpError(409, "An event with this event code already exists");
+      }
+      throw error;
+    }
     response.json(getEvent(database, request.params.id));
   });
 
