@@ -44,6 +44,14 @@ Open [http://localhost:5173](http://localhost:5173). The Vite development server
 
 The SQLite database is created automatically at `backend/data/events.sqlite`. Set `DB_FILE` in `backend/.env` to use another path. The database and environment files are ignored by Git.
 
+## Build and deployment
+
+GitHub Actions runs the backend tests, frontend lint, and production builds for pushes and pull requests targeting `master`. On pushes to `master`, it deploys the frontend to GitHub Pages when the repository variable `VITE_API_URL` is configured.
+
+GitHub Pages hosts static files only; it cannot run the Express API or keep the SQLite database. To enable the deployed app, first deploy the backend to a host with persistent storage and configure its CORS policy for `https://vellanki-santhosh.github.io`. Then, in the GitHub repository, open **Settings → Secrets and variables → Actions → Variables**, add `VITE_API_URL` with the public API base URL ending in `/api` (for example, `https://your-api-host.example/api`). The value is embedded in the public frontend build and must not contain credentials. The workflow skips Pages deployment until this variable is set.
+
+When Actions finishes deploying, the frontend is available at [https://vellanki-santhosh.github.io/encore/](https://vellanki-santhosh.github.io/encore/). Local development continues to use the Vite `/api` proxy to `http://localhost:3000`.
+
 ## API overview
 
 All event and booking endpoints require `Authorization: Bearer <token>`. Public registrations always receive the attendee role; use the seed script to provision an administrator.

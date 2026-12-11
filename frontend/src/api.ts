@@ -33,7 +33,7 @@ export interface Booking {
   seatsAvailable: number;
 }
 
-const apiBase = import.meta.env.VITE_API_URL ?? "/api";
+const apiBase = import.meta.env.VITE_API_URL || "/api";
 
 export async function apiRequest<T>(
   path: string,
