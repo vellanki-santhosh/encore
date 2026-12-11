@@ -145,4 +145,83 @@ describe("Event Ticket Booking API", () => {
     expect(duplicateCreate.status).toBe(409);
     expect(duplicateUpdate.status).toBe(409);
   });
+
+  it("protects event and booking endpoints and restricts administration", async () => {
+    const event = await createEvent();
+    const publicList = await request(app).get("/api/events");
+    const attendeeCreate = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${attendeeToken}`)
+      .send({ name: "Not allowed" });
+    const attendeeAddSeats = await request(app)
+      .post(`/api/events/${event.body.id as string}/add-seats`)
+      .set("Authorization", `Bearer ${attendeeToken}`)
+      .send({ seats: 2 });
+
+    expect(publicList.status).toBe(401);
+    expect(attendeeCreate.status).toBe(403);
+    expect(attendeeAddSeats.status).toBe(403);
+  });
+
+  it("rejects booking after the event starts without changing seats", async () => {
+    const event = await createEvent({ startsAt: "2000-01-01T19:00:00.000Z" });
+    const booking = await request(app)
+      .post(`/api/events/${event.body.id as string}/book`)
+      .set("Authorization", `Bearer ${attendeeToken}`)
+      .send({ tickets: 1 });
+    const events = await request(app)
+      .get("/api/events")
+      .set("Authorization", `Bearer ${attendeeToken}`);
+
+    expect(booking.status).toBe(400);
+    expect(events.body).toHaveLength(0);
+  });
+
+  it("includes the full end date in date-range search and supports price filtering", async () => {
+    await createEvent({
+      eventCode: "RANGE-1",
+      startsAt: "2030-07-12T19:00:00.000Z",
+      price: 25,
+    });
+    const response = await request(app)
+      .get("/api/events/search?from=2030-07-12&to=2030-07-12&minPrice=20&maxPrice=30")
+      .set("Authorization", `Bearer ${attendeeToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].eventCode).toBe("RANGE-1");
+  });
+
+  it("adds seats only for admins and prevents cancellation after the event starts", async () => {
+    const event = await createEvent();
+    const booking = await request(app)
+      .post(`/api/events/${event.body.id as string}/book`)
+      .set("Authorization", `Bearer ${attendeeToken}`)
+      .send({ tickets: 1 });
+    const update = await request(app)
+      .put(`/api/events/${event.body.id as string}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ startsAt: "2000-01-01T19:00:00.000Z" });
+    const cancellation = await request(app)
+      .post(`/api/bookings/${booking.body.id as string}/cancel`)
+      .set("Authorization", `Bearer ${attendeeToken}`);
+    const addSeats = await request(app)
+      .post(`/api/events/${event.body.id as string}/add-seats`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 3 });
+
+    expect(update.status).toBe(200);
+    expect(cancellation.status).toBe(400);
+    expect(addSeats.body.seatsAvailable).toBe(6);
+  });
+
+  it("calculates booking totals to the nearest cent", async () => {
+    const event = await createEvent({ price: 19.99 });
+    const booking = await request(app)
+      .post(`/api/events/${event.body.id as string}/book`)
+      .set("Authorization", `Bearer ${attendeeToken}`)
+      .send({ tickets: 3 });
+
+    expect(booking.body.totalPrice).toBe(59.97);
+  });
 });
