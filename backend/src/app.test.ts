@@ -238,4 +238,82 @@ describe("Event Ticket Booking API", () => {
 
     expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
   });
+
+  it("ignores empty search query parameters and filters by name, venue, and category", async () => {
+    await createEvent({
+      eventCode: "SRCH-1",
+      name: "Jazz Night",
+      venue: "Blue Note",
+      category: "concert",
+      price: 45,
+    });
+    await createEvent({
+      eventCode: "SRCH-2",
+      name: "Tech Summit",
+      venue: "Metro Center",
+      category: "conference",
+      price: 120,
+    });
+
+    const emptyParams = await request(app)
+      .get("/api/events/search?name=&venue=&category=&from=&to=&minPrice=&maxPrice=")
+      .set("Authorization", `Bearer ${attendeeToken}`);
+    const filtered = await request(app)
+      .get("/api/events/search?name=jazz&venue=blue&category=concert")
+      .set("Authorization", `Bearer ${attendeeToken}`);
+
+    expect(emptyParams.status).toBe(200);
+    expect(emptyParams.body).toHaveLength(2);
+    expect(filtered.status).toBe(200);
+    expect(filtered.body).toHaveLength(1);
+    expect(filtered.body[0].eventCode).toBe("SRCH-1");
+  });
+
+  it("rejects zero or negative ticket counts and invalid logins", async () => {
+    const event = await createEvent();
+    const zeroBooking = await request(app)
+      .post(`/api/events/${event.body.id as string}/book`)
+      .set("Authorization", `Bearer ${attendeeToken}`)
+      .send({ tickets: 0 });
+    const negativeBooking = await request(app)
+      .post(`/api/events/${event.body.id as string}/book`)
+      .set("Authorization", `Bearer ${attendeeToken}`)
+      .send({ tickets: -2 });
+    const badLogin = await request(app).post("/api/auth/login").send({
+      email: "attendee@example.com",
+      password: "wrong-password",
+    });
+
+    expect(zeroBooking.status).toBe(400);
+    expect(negativeBooking.status).toBe(400);
+    expect(badLogin.status).toBe(401);
+  });
+
+  it("lists user bookings with history and protects events with bookings from deletion", async () => {
+    const unbookedEvent = await createEvent({ eventCode: "DEL-FREE" });
+    const bookedEvent = await createEvent({ eventCode: "DEL-BUSY" });
+
+    const booking = await request(app)
+      .post(`/api/events/${bookedEvent.body.id as string}/book`)
+      .set("Authorization", `Bearer ${attendeeToken}`)
+      .send({ tickets: 2 });
+    expect(booking.status).toBe(201);
+
+    const myBookings = await request(app)
+      .get("/api/bookings/me")
+      .set("Authorization", `Bearer ${attendeeToken}`);
+    const deleteBooked = await request(app)
+      .delete(`/api/events/${bookedEvent.body.id as string}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    const deleteUnbooked = await request(app)
+      .delete(`/api/events/${unbookedEvent.body.id as string}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(myBookings.status).toBe(200);
+    expect(myBookings.body).toHaveLength(1);
+    expect(myBookings.body[0].eventCode).toBe("DEL-BUSY");
+    expect(myBookings.body[0].status).toBe("confirmed");
+    expect(deleteBooked.status).toBe(409);
+    expect(deleteUnbooked.status).toBe(204);
+  });
 });
